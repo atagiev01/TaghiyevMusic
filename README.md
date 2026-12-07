@@ -1,6 +1,6 @@
 # TaghiyevMusic
 
-A retro-inspired iPhone music player built with SwiftUI.
+A retro-inspired iPhone music player built with SwiftUI. Import songs from the Files app and play them locally.
 
 ## Run
 
@@ -8,4 +8,6 @@ A retro-inspired iPhone music player built with SwiftUI.
 2. Select the `Sonora` scheme and an iPhone simulator.
 3. Build and run the app.
 
-The player screen includes playback controls, track selection, shuffle and repeat modes, favorites, and a seek slider.
+Tap the `+` button to select one or more audio files in Files. The app copies selected songs into its private library so they remain available on the next launch.
+
+The player supports play/pause, previous/next, shuffle, repeat, favorites, and seeking. Playback can continue in the background, with controls on the iPhone Lock Screen and Control Center.

@@ -1,29 +1,12 @@
 import Combine
 import SwiftUI
-
-private struct Track {
-    let title: String
-    let artist: String
-    let duration: TimeInterval
-    let number: String
-}
-
-private let tracks = [
-    Track(title: "After Static", artist: "Luna Assembly", duration: 224, number: "01"),
-    Track(title: "Soft Return", artist: "Mira Sol", duration: 198, number: "02"),
-    Track(title: "Night Transit", artist: "The Slow Signals", duration: 246, number: "03")
-]
+import UniformTypeIdentifiers
 
 struct ContentView: View {
-    @State private var trackIndex = 0
-    @State private var isPlaying = false
-    @State private var isShuffling = false
-    @State private var isRepeating = false
-    @State private var isFavorite = false
-    @State private var elapsed: TimeInterval = 83
+    @StateObject private var player = AudioLibraryPlayer()
+    @State private var isImporting = false
 
     private let timer = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
-    private var currentTrack: Track { tracks[trackIndex] }
 
     var body: some View {
         GeometryReader { geometry in
@@ -36,11 +19,12 @@ struct ContentView: View {
                         header
 
                         PlayerDevice(
-                            track: currentTrack,
-                            isPlaying: isPlaying,
-                            onPrevious: previousTrack,
-                            onPlayPause: { isPlaying.toggle() },
-                            onNext: nextTrack
+                            trackTitle: player.currentTrack?.title ?? "Mahnı seçin",
+                            trackNumber: player.currentIndex.map { String(format: "%02d", $0 + 1) } ?? "--",
+                            isPlaying: player.isPlaying,
+                            onPrevious: player.previousTrack,
+                            onPlayPause: player.togglePlayback,
+                            onNext: player.nextTrack
                         )
                         .frame(maxWidth: 430)
 
@@ -48,6 +32,9 @@ struct ContentView: View {
                             .frame(maxWidth: 430)
 
                         footer
+                            .frame(maxWidth: 430)
+
+                        librarySection
                     }
                     .frame(maxWidth: .infinity)
                     .padding(.horizontal, 22)
@@ -57,17 +44,38 @@ struct ContentView: View {
             }
         }
         .preferredColorScheme(.light)
+        .task {
+            player.loadLibrary()
+        }
         .onReceive(timer) { _ in
-            guard isPlaying else { return }
-            if elapsed + 1 >= currentTrack.duration {
-                if isRepeating {
-                    elapsed = 0
-                } else {
-                    nextTrack()
+            player.updateProgress()
+        }
+        .fileImporter(
+            isPresented: $isImporting,
+            allowedContentTypes: [.audio],
+            allowsMultipleSelection: true
+        ) { result in
+            switch result {
+            case .success(let urls):
+                player.importFiles(urls)
+            case .failure(let error):
+                if !(error is CancellationError) {
+                    player.errorMessage = "Fayl seçilmədi: \(error.localizedDescription)"
                 }
-            } else {
-                elapsed += 1
             }
+        }
+        .alert(
+            "Audio xətası",
+            isPresented: Binding(
+                get: { player.errorMessage != nil },
+                set: { if !$0 { player.clearError() } }
+            )
+        ) {
+            Button("Bağla", role: .cancel) {
+                player.clearError()
+            }
+        } message: {
+            Text(player.errorMessage ?? "")
         }
     }
 
@@ -96,17 +104,17 @@ struct ContentView: View {
 
             Spacer()
 
-            HStack(spacing: 6) {
-                Circle()
-                    .fill(Color(red: 0.31, green: 0.47, blue: 0.37))
-                    .frame(width: 6, height: 6)
-                Text("SIDE A")
+            Button {
+                isImporting = true
+            } label: {
+                Label("Mahnı əlavə et", systemImage: "plus")
                     .font(.system(size: 10, weight: .bold, design: .monospaced))
-                    .tracking(1.2)
+                    .labelStyle(.iconOnly)
+                    .foregroundStyle(.white)
+                    .frame(width: 36, height: 36)
+                    .background(Color(red: 0.78, green: 0.31, blue: 0.20), in: Circle())
             }
-            .padding(.horizontal, 11)
-            .padding(.vertical, 8)
-            .background(.white.opacity(0.7), in: Capsule())
+            .accessibilityLabel("Files-dan mahnı əlavə et")
         }
         .foregroundStyle(Color(red: 0.13, green: 0.14, blue: 0.13))
         .padding(.bottom, 2)
@@ -120,12 +128,12 @@ struct ContentView: View {
                         .font(.system(size: 9, weight: .bold, design: .monospaced))
                         .tracking(1.7)
                         .foregroundStyle(Color(red: 0.61, green: 0.37, blue: 0.27))
-                    Text(currentTrack.title)
+                    Text(player.currentTrack?.title ?? "Mahnı seçin")
                         .font(.system(size: 23, weight: .bold, design: .rounded))
                         .foregroundStyle(Color(red: 0.13, green: 0.14, blue: 0.13))
                         .lineLimit(1)
                         .minimumScaleFactor(0.8)
-                    Text(currentTrack.artist)
+                    Text(player.currentTrack == nil ? "Files-dan musiqi əlavə edin" : "Audio fayl")
                         .font(.system(size: 13, weight: .medium))
                         .foregroundStyle(.secondary)
                 }
@@ -133,25 +141,34 @@ struct ContentView: View {
                 Spacer(minLength: 10)
 
                 Button {
-                    isFavorite.toggle()
+                    player.toggleFavorite(player.currentTrack)
                 } label: {
-                    Image(systemName: isFavorite ? "heart.fill" : "heart")
+                    Image(systemName: player.isFavorite(player.currentTrack) ? "heart.fill" : "heart")
                         .font(.system(size: 19, weight: .medium))
-                        .foregroundStyle(isFavorite ? Color.red : Color.gray.opacity(0.8))
+                        .foregroundStyle(player.isFavorite(player.currentTrack) ? Color.red : Color.gray.opacity(0.8))
                         .frame(width: 44, height: 44)
                         .background(.white.opacity(0.72), in: Circle())
                 }
-                .accessibilityLabel(isFavorite ? "Seçilmişlərdən sil" : "Seçilmişlərə əlavə et")
+                .disabled(player.currentTrack == nil)
+                .accessibilityLabel(
+                    player.isFavorite(player.currentTrack) ? "Seçilmişlərdən sil" : "Seçilmişlərə əlavə et"
+                )
             }
 
             VStack(spacing: 5) {
-                Slider(value: $elapsed, in: 0...currentTrack.duration)
+                Slider(
+                    value: Binding(
+                        get: { player.currentTime },
+                        set: { player.seek(to: $0) }
+                    ),
+                    in: 0...max(player.duration, 1)
+                )
                     .tint(Color(red: 0.78, green: 0.31, blue: 0.20))
 
                 HStack {
-                    Text(timeString(elapsed))
+                    Text(timeString(player.currentTime))
                     Spacer()
-                    Text("-\(timeString(currentTrack.duration - elapsed))")
+                    Text("-\(timeString(max(player.duration - player.currentTime, 0)))")
                 }
                 .font(.system(size: 10, weight: .medium, design: .monospaced))
                 .foregroundStyle(.secondary)
@@ -165,9 +182,9 @@ struct ContentView: View {
             modeButton(
                 symbol: "shuffle",
                 title: "Qarışdır",
-                isActive: isShuffling
+                isActive: player.isShuffling
             ) {
-                isShuffling.toggle()
+                player.isShuffling.toggle()
             }
 
             Spacer()
@@ -186,13 +203,60 @@ struct ContentView: View {
             modeButton(
                 symbol: "repeat",
                 title: "Təkrar",
-                isActive: isRepeating
+                isActive: player.isRepeating
             ) {
-                isRepeating.toggle()
+                player.isRepeating.toggle()
             }
         }
         .frame(maxWidth: 430)
         .padding(.top, 1)
+    }
+
+    private var librarySection: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Text("MƏNİM KİTABXANAM")
+                    .font(.system(size: 10, weight: .bold, design: .monospaced))
+                    .tracking(1.5)
+                Spacer()
+                Text("\(player.tracks.count) MAHNI")
+                    .font(.system(size: 9, weight: .medium, design: .monospaced))
+                    .foregroundStyle(.secondary)
+            }
+            .foregroundStyle(Color(red: 0.13, green: 0.14, blue: 0.13))
+            .padding(.horizontal, 4)
+
+            if player.tracks.isEmpty {
+                Text("Mahnıları əlavə etmək üçün yuxarıdakı + düyməsinə toxun.")
+                    .font(.system(size: 13))
+                    .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(16)
+                    .background(.white.opacity(0.65), in: RoundedRectangle(cornerRadius: 16))
+            } else {
+                LazyVStack(spacing: 7) {
+                    ForEach(Array(player.tracks.enumerated()), id: \.element.id) { item in
+                        LibraryTrackRow(
+                            title: item.element.title,
+                            fileType: item.element.url.pathExtension.uppercased(),
+                            isSelected: player.currentIndex == item.offset,
+                            isPlaying: player.isPlaying && player.currentIndex == item.offset,
+                            onSelect: {
+                                if player.currentIndex == item.offset {
+                                    player.togglePlayback()
+                                } else {
+                                    player.playTrack(at: item.offset)
+                                }
+                            },
+                            onDelete: {
+                                player.removeTrack(at: item.offset)
+                            }
+                        )
+                    }
+                }
+            }
+        }
+        .frame(maxWidth: 430)
     }
 
     private func modeButton(
@@ -213,32 +277,70 @@ struct ContentView: View {
         }
     }
 
-    private func previousTrack() {
-        trackIndex = (trackIndex - 1 + tracks.count) % tracks.count
-        elapsed = 0
-    }
-
-    private func nextTrack() {
-        if isShuffling {
-            var nextIndex = trackIndex
-            while nextIndex == trackIndex {
-                nextIndex = Int.random(in: tracks.indices)
-            }
-            trackIndex = nextIndex
-        } else {
-            trackIndex = (trackIndex + 1) % tracks.count
-        }
-        elapsed = 0
-    }
-
     private func timeString(_ seconds: TimeInterval) -> String {
         let value = max(0, Int(seconds))
         return "\(value / 60):\(String(format: "%02d", value % 60))"
     }
 }
 
+private struct LibraryTrackRow: View {
+    let title: String
+    let fileType: String
+    let isSelected: Bool
+    let isPlaying: Bool
+    let onSelect: () -> Void
+    let onDelete: () -> Void
+
+    var body: some View {
+        Button(action: onSelect) {
+            HStack(spacing: 12) {
+                Image(systemName: isPlaying ? "waveform" : "music.note")
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundStyle(isSelected ? Color(red: 0.78, green: 0.31, blue: 0.20) : .secondary)
+                    .frame(width: 38, height: 38)
+                    .background(Color.black.opacity(0.045), in: RoundedRectangle(cornerRadius: 11))
+
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(title)
+                        .font(.system(size: 14, weight: .semibold))
+                        .foregroundStyle(Color(red: 0.13, green: 0.14, blue: 0.13))
+                        .lineLimit(1)
+                    Text(fileType.isEmpty ? "AUDIO" : fileType)
+                        .font(.system(size: 9, weight: .medium, design: .monospaced))
+                        .tracking(1)
+                        .foregroundStyle(.secondary)
+                }
+
+                Spacer()
+
+                Image(systemName: isPlaying ? "pause.fill" : "play.fill")
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(Color(red: 0.78, green: 0.31, blue: 0.20))
+            }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 9)
+            .background(
+                isSelected ? Color.white : Color.white.opacity(0.62),
+                in: RoundedRectangle(cornerRadius: 16)
+            )
+            .overlay {
+                RoundedRectangle(cornerRadius: 16)
+                    .stroke(isSelected ? Color.black.opacity(0.08) : .clear, lineWidth: 1)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .contextMenu {
+            Button(role: .destructive, action: onDelete) {
+                Label("Kitabxanadan sil", systemImage: "trash")
+            }
+        }
+    }
+}
+
 private struct PlayerDevice: View {
-    let track: Track
+    let trackTitle: String
+    let trackNumber: String
     let isPlaying: Bool
     let onPrevious: () -> Void
     let onPlayPause: () -> Void
@@ -246,7 +348,11 @@ private struct PlayerDevice: View {
 
     var body: some View {
         VStack(spacing: 13) {
-            RetroArtwork(track: track, isPlaying: isPlaying)
+            RetroArtwork(
+                trackTitle: trackTitle,
+                trackNumber: trackNumber,
+                isPlaying: isPlaying
+            )
                 .aspectRatio(1.36, contentMode: .fit)
                 .clipShape(RoundedRectangle(cornerRadius: 17, style: .continuous))
                 .overlay {
@@ -350,7 +456,8 @@ private struct PlayerDevice: View {
 }
 
 private struct RetroArtwork: View {
-    let track: Track
+    let trackTitle: String
+    let trackNumber: String
     let isPlaying: Bool
 
     var body: some View {
@@ -420,14 +527,14 @@ private struct RetroArtwork: View {
                         Circle()
                             .fill(isPlaying ? Color(red: 0.9, green: 0.28, blue: 0.2) : .white.opacity(0.65))
                             .frame(width: 6, height: 6)
-                        Text(isPlaying ? "İNDİ SƏSLƏNİR" : "DAYANDIRILIB")
+                        Text(isPlaying ? "İNDİ SƏSLƏNİR" : (trackNumber == "--" ? "FAYL SEÇİN" : "DAYANDIRILIB"))
                             .font(.system(size: 8, weight: .bold, design: .monospaced))
                             .tracking(1.2)
                         Spacer()
-                        Text(track.number)
+                        Text(trackNumber)
                             .font(.system(size: 8, weight: .bold, design: .monospaced))
                     }
-                    Text(track.title)
+                    Text(trackTitle)
                         .font(.system(size: 14, weight: .semibold, design: .monospaced))
                         .lineLimit(1)
                 }
