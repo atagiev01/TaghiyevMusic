@@ -14,11 +14,17 @@ struct ContentView: View {
             Color(red: 0.94, green: 0.92, blue: 0.87)
                 .ignoresSafeArea()
 
-            TabView(selection: $selectedPage) {
-                playerPage.tag(0)
-                libraryPage.tag(1)
+            VStack(spacing: 0) {
+                TabView(selection: $selectedPage) {
+                    playerPage.tag(0)
+                    libraryPage.tag(1)
+                }
+                .tabViewStyle(.page(indexDisplayMode: .never))
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+
+                pageIndicator
+                    .padding(.bottom, 8)
             }
-            .tabViewStyle(.page(indexDisplayMode: .never))
         }
         .preferredColorScheme(.light)
         .task {
@@ -84,9 +90,6 @@ struct ContentView: View {
                 .padding(.top, 8)
                 .padding(.bottom, 16)
             }
-
-            pageIndicator
-                .padding(.bottom, 8)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
@@ -111,30 +114,12 @@ struct ContentView: View {
                     .padding(.horizontal, 22)
                     .padding(.top, 8)
             }
-
-            pageIndicator
-                .padding(.top, 8)
-                .padding(.bottom, 8)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
     private var header: some View {
         HStack(alignment: .center) {
-            if selectedPage == 1 {
-                Button {
-                    withAnimation(.easeInOut(duration: 0.22)) {
-                        selectedPage = 0
-                    }
-                } label: {
-                    Image(systemName: "chevron.left")
-                        .font(.system(size: 13, weight: .bold))
-                        .foregroundStyle(Color(red: 0.13, green: 0.14, blue: 0.13))
-                        .frame(width: 34, height: 36)
-                }
-                .accessibilityLabel("Pleyerə qayıt")
-            }
-
             HStack(spacing: 9) {
                 ZStack {
                     RoundedRectangle(cornerRadius: 9)
@@ -158,9 +143,23 @@ struct ContentView: View {
 
             Spacer()
 
+            if selectedPage == 1 {
+                Button {
+                    withAnimation(.spring(response: 0.38, dampingFraction: 0.9)) {
+                        selectedPage = 0
+                    }
+                } label: {
+                    Image(systemName: "chevron.left")
+                        .font(.system(size: 13, weight: .bold))
+                        .foregroundStyle(Color(red: 0.13, green: 0.14, blue: 0.13))
+                        .frame(width: 32, height: 36)
+                }
+                .accessibilityLabel("Pleyerə qayıt")
+            }
+
             Button {
                 if selectedPage == 0 {
-                    withAnimation(.easeInOut(duration: 0.22)) {
+                    withAnimation(.spring(response: 0.38, dampingFraction: 0.9)) {
                         selectedPage = 1
                     }
                 } else {
@@ -191,15 +190,16 @@ struct ContentView: View {
                     .frame(width: selectedPage == page ? 18 : 6, height: 6)
             }
 
-            Text(selectedPage == 0 ? "KİTABXANA ÜÇÜN SÜRÜŞDÜR" : "PLEYERƏ QAYITMAQ ÜÇÜN SÜRÜŞDÜR")
+            Text("SƏHİFƏ DƏYİŞMƏK ÜÇÜN SÜRÜŞDÜR")
                 .font(.system(size: 8, weight: .bold, design: .monospaced))
                 .tracking(0.8)
                 .foregroundStyle(.secondary)
                 .padding(.leading, 3)
         }
         .frame(maxWidth: .infinity)
+        .animation(.spring(response: 0.38, dampingFraction: 0.86), value: selectedPage)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(selectedPage == 0 ? "Kitabxanaya keçmək üçün sürüşdürün" : "Pleyerə qayıtmaq üçün sürüşdürün")
+        .accessibilityLabel("Səhifələr arasında keçmək üçün sürüşdürün")
     }
 
     @ViewBuilder
@@ -208,7 +208,7 @@ struct ContentView: View {
             VStack(spacing: 9) {
                 HStack(spacing: 10) {
                     Button {
-                        withAnimation(.easeInOut(duration: 0.22)) {
+                        withAnimation(.spring(response: 0.38, dampingFraction: 0.9)) {
                             selectedPage = 0
                         }
                     } label: {
