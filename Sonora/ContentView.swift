@@ -217,10 +217,20 @@ struct ContentView: View {
                                 .font(.system(size: 13, weight: .semibold))
                                 .lineLimit(1)
                                 .foregroundStyle(Color(red: 0.13, green: 0.14, blue: 0.13))
-                            Text(player.isPlaying ? "İNDİ SƏSLƏNİR" : "DAYANDIRILIB")
-                                .font(.system(size: 8, weight: .bold, design: .monospaced))
-                                .tracking(1)
-                                .foregroundStyle(Color(red: 0.61, green: 0.37, blue: 0.27))
+                            HStack(spacing: 5) {
+                                if player.isPlaying {
+                                    EqualizerBars(
+                                        isPlaying: true,
+                                        tint: Color(red: 0.78, green: 0.31, blue: 0.20),
+                                        barCount: 4,
+                                        maxHeight: 10
+                                    )
+                                }
+                                Text(player.isPlaying ? "İNDİ SƏSLƏNİR" : "DAYANDIRILIB")
+                                    .font(.system(size: 8, weight: .bold, design: .monospaced))
+                                    .tracking(1)
+                                    .foregroundStyle(Color(red: 0.61, green: 0.37, blue: 0.27))
+                            }
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .contentShape(Rectangle())
@@ -450,11 +460,22 @@ private struct LibraryTrackRow: View {
     var body: some View {
         Button(action: onSelect) {
             HStack(spacing: 12) {
-                Image(systemName: isPlaying ? "waveform" : "music.note")
-                    .font(.system(size: 15, weight: .semibold))
-                    .foregroundStyle(isSelected ? Color(red: 0.78, green: 0.31, blue: 0.20) : .secondary)
-                    .frame(width: 38, height: 38)
-                    .background(Color.black.opacity(0.045), in: RoundedRectangle(cornerRadius: 11))
+                Group {
+                    if isPlaying {
+                        EqualizerBars(
+                            isPlaying: true,
+                            tint: Color(red: 0.78, green: 0.31, blue: 0.20),
+                            barCount: 5,
+                            maxHeight: 17
+                        )
+                    } else {
+                        Image(systemName: "music.note")
+                            .font(.system(size: 15, weight: .semibold))
+                            .foregroundStyle(isSelected ? Color(red: 0.78, green: 0.31, blue: 0.20) : .secondary)
+                    }
+                }
+                .frame(width: 38, height: 38)
+                .background(Color.black.opacity(0.045), in: RoundedRectangle(cornerRadius: 11))
 
                 VStack(alignment: .leading, spacing: 3) {
                     Text(title)
@@ -491,6 +512,36 @@ private struct LibraryTrackRow: View {
                 Label("Kitabxanadan sil", systemImage: "trash")
             }
         }
+    }
+}
+
+private struct EqualizerBars: View {
+    let isPlaying: Bool
+    let tint: Color
+    let barCount: Int
+    let maxHeight: CGFloat
+
+    var body: some View {
+        TimelineView(.animation(minimumInterval: 0.08, paused: !isPlaying)) { context in
+            HStack(alignment: .center, spacing: 2) {
+                ForEach(0..<barCount, id: \.self) { index in
+                    let height = barHeight(for: index, at: context.date)
+                    Capsule()
+                        .fill(tint)
+                        .frame(width: 3, height: height)
+                        .animation(.easeInOut(duration: 0.08), value: height)
+                }
+            }
+            .frame(height: maxHeight)
+        }
+        .accessibilityHidden(true)
+    }
+
+    private func barHeight(for index: Int, at date: Date) -> CGFloat {
+        let phase = date.timeIntervalSinceReferenceDate * (4.2 + Double(index % 3) * 0.8)
+            + Double(index) * 1.4
+        let amplitude = (sin(phase) + 1) / 2
+        return 3 + CGFloat(amplitude) * (maxHeight - 3)
     }
 }
 
@@ -680,9 +731,18 @@ private struct RetroArtwork: View {
 
                 VStack(alignment: .leading, spacing: 2) {
                     HStack(spacing: 5) {
-                        Circle()
-                            .fill(isPlaying ? Color(red: 0.9, green: 0.28, blue: 0.2) : .white.opacity(0.65))
-                            .frame(width: 6, height: 6)
+                        if isPlaying {
+                            EqualizerBars(
+                                isPlaying: true,
+                                tint: Color(red: 0.98, green: 0.36, blue: 0.27),
+                                barCount: 5,
+                                maxHeight: 11
+                            )
+                        } else {
+                            Circle()
+                                .fill(.white.opacity(0.65))
+                                .frame(width: 6, height: 6)
+                        }
                         Text(isPlaying ? "İNDİ SƏSLƏNİR" : (trackNumber == "--" ? "FAYL SEÇİN" : "DAYANDIRILIB"))
                             .font(.system(size: 8, weight: .bold, design: .monospaced))
                             .tracking(1.2)

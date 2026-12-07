@@ -13,3 +13,5 @@ Tap the `+` button to select one or more audio files in Files. The app copies se
 The player supports play/pause, previous/next, shuffle, repeat, favorites, and seeking. Playback can continue in the background, with controls on the iPhone Lock Screen and Control Center.
 
 Swipe horizontally between the player and library pages. The library page keeps a compact player with play/pause and previous/next controls visible while a track is selected.
+
+An animated equalizer appears beside the active track while audio is playing and stops when playback is paused.
