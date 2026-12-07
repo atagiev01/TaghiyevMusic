@@ -63,35 +63,40 @@ struct ContentView: View {
     }
 
     private var playerPage: some View {
-        VStack(spacing: 12) {
-            header(for: 0)
-                .padding(.horizontal, 22)
-                .padding(.top, 8)
+        GeometryReader { geometry in
+            VStack(spacing: 0) {
+                header(for: 0)
+                    .padding(.horizontal, 22)
+                    .padding(.top, 8)
 
-            ScrollView(.vertical, showsIndicators: false) {
-                VStack(spacing: 22) {
-                    PlayerDevice(
-                        trackTitle: player.currentTrack?.title ?? "Mahnı seçin",
-                        trackNumber: player.currentIndex.map { String(format: "%02d", $0 + 1) } ?? "--",
-                        isPlaying: player.isPlaying,
-                        onPrevious: player.previousTrack,
-                        onPlayPause: player.togglePlayback,
-                        onNext: player.nextTrack
-                    )
-                    .frame(maxWidth: 430)
+                ScrollView(.vertical, showsIndicators: false) {
+                    VStack(spacing: 18) {
+                        PlayerDevice(
+                            trackTitle: player.currentTrack?.title ?? "Mahnı seçin",
+                            trackNumber: player.currentIndex.map { String(format: "%02d", $0 + 1) } ?? "--",
+                            isPlaying: player.isPlaying,
+                            onPrevious: player.previousTrack,
+                            onPlayPause: player.togglePlayback,
+                            onNext: player.nextTrack
+                        )
+                        .frame(maxWidth: .infinity)
+                        .frame(height: geometry.size.height * 0.60)
 
-                    playbackDetails
-                        .frame(maxWidth: 430)
+                        playbackDetails
+                            .frame(maxWidth: 430)
+                            .padding(.horizontal, 22)
 
-                    footer
+                        footer
+                            .padding(.horizontal, 22)
+                    }
+                    .frame(maxWidth: .infinity)
+                    .padding(.top, 8)
+                    .padding(.bottom, 16)
                 }
-                .frame(maxWidth: .infinity)
-                .padding(.horizontal, 22)
-                .padding(.top, 8)
-                .padding(.bottom, 16)
             }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(Color.black.ignoresSafeArea())
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
     private var libraryPage: some View {
@@ -137,7 +142,7 @@ struct ContentView: View {
                     Text("PERSONAL PLAYER")
                         .font(.system(size: 8, weight: .bold, design: .monospaced))
                         .tracking(1.3)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(page == 0 ? .white.opacity(0.65) : .secondary)
                 }
             }
 
@@ -151,7 +156,7 @@ struct ContentView: View {
                 } label: {
                     Image(systemName: "chevron.left")
                         .font(.system(size: 13, weight: .bold))
-                        .foregroundStyle(Color(red: 0.13, green: 0.14, blue: 0.13))
+                        .foregroundStyle(page == 0 ? .white : Color(red: 0.13, green: 0.14, blue: 0.13))
                         .frame(width: 32, height: 36)
                 }
                 .accessibilityLabel("Pleyerə qayıt")
@@ -185,7 +190,7 @@ struct ContentView: View {
                     .fill(
                         selectedPage == page
                             ? Color(red: 0.78, green: 0.31, blue: 0.20)
-                            : Color(red: 0.13, green: 0.14, blue: 0.13).opacity(0.18)
+                            : (selectedPage == 0 ? .white.opacity(0.3) : Color(red: 0.13, green: 0.14, blue: 0.13).opacity(0.18))
                     )
                     .frame(width: selectedPage == page ? 18 : 6, height: 6)
             }
@@ -193,7 +198,7 @@ struct ContentView: View {
             Text("SƏHİFƏ DƏYİŞMƏK ÜÇÜN SÜRÜŞDÜR")
                 .font(.system(size: 8, weight: .bold, design: .monospaced))
                 .tracking(0.8)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(selectedPage == 0 ? .white.opacity(0.65) : .secondary)
                 .padding(.leading, 3)
         }
         .frame(maxWidth: .infinity)
@@ -301,7 +306,7 @@ struct ContentView: View {
                         .minimumScaleFactor(0.8)
                     Text(player.currentTrack == nil ? "Files-dan musiqi əlavə edin" : "Audio fayl")
                         .font(.system(size: 13, weight: .medium))
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(.white.opacity(0.65))
                 }
 
                 Spacer(minLength: 10)
@@ -311,9 +316,9 @@ struct ContentView: View {
                 } label: {
                     Image(systemName: player.isFavorite(player.currentTrack) ? "heart.fill" : "heart")
                         .font(.system(size: 19, weight: .medium))
-                        .foregroundStyle(player.isFavorite(player.currentTrack) ? Color.red : Color.gray.opacity(0.8))
+                        .foregroundStyle(player.isFavorite(player.currentTrack) ? Color.red : .white.opacity(0.75))
                         .frame(width: 44, height: 44)
-                        .background(.white.opacity(0.72), in: Circle())
+                        .background(.white.opacity(0.12), in: Circle())
                 }
                 .disabled(player.currentTrack == nil)
                 .accessibilityLabel(
@@ -337,7 +342,7 @@ struct ContentView: View {
                     Text("-\(timeString(max(player.duration - player.currentTime, 0)))")
                 }
                 .font(.system(size: 10, weight: .medium, design: .monospaced))
-                .foregroundStyle(.secondary)
+                .foregroundStyle(.white.opacity(0.65))
             }
         }
         .padding(.horizontal, 5)
@@ -362,7 +367,7 @@ struct ContentView: View {
                     .font(.system(size: 9, weight: .bold, design: .monospaced))
                     .tracking(1)
             }
-            .foregroundStyle(Color(red: 0.42, green: 0.43, blue: 0.40))
+            .foregroundStyle(.white.opacity(0.65))
 
             Spacer()
 
@@ -438,7 +443,7 @@ struct ContentView: View {
                 Text(title)
                     .font(.system(size: 10, weight: .semibold))
             }
-            .foregroundStyle(isActive ? Color(red: 0.72, green: 0.29, blue: 0.19) : .secondary)
+            .foregroundStyle(isActive ? Color(red: 0.9, green: 0.4, blue: 0.3) : .white.opacity(0.65))
             .padding(.vertical, 8)
         }
     }

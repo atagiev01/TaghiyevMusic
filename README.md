@@ -15,3 +15,5 @@ The player supports play/pause, previous/next, shuffle, repeat, favorites, and s
 Swipe horizontally between the player and library pages. The library page keeps a compact player with play/pause and previous/next controls visible while a track is selected.
 
 An animated equalizer appears beside the active track while audio is playing and stops when playback is paused.
+
+The player page uses a full-screen black background and an edge-to-edge player body.
