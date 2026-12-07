@@ -64,7 +64,7 @@ struct ContentView: View {
 
     private var playerPage: some View {
         VStack(spacing: 12) {
-            header
+            header(for: 0)
                 .padding(.horizontal, 22)
                 .padding(.top, 8)
 
@@ -96,7 +96,7 @@ struct ContentView: View {
 
     private var libraryPage: some View {
         VStack(spacing: 0) {
-            header
+            header(for: 1)
                 .padding(.horizontal, 22)
                 .padding(.top, 8)
                 .padding(.bottom, 16)
@@ -118,7 +118,7 @@ struct ContentView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
-    private var header: some View {
+    private func header(for page: Int) -> some View {
         HStack(alignment: .center) {
             HStack(spacing: 9) {
                 ZStack {
@@ -143,7 +143,7 @@ struct ContentView: View {
 
             Spacer()
 
-            if selectedPage == 1 {
+            if page == 1 {
                 Button {
                     withAnimation(.spring(response: 0.38, dampingFraction: 0.9)) {
                         selectedPage = 0
@@ -158,7 +158,7 @@ struct ContentView: View {
             }
 
             Button {
-                if selectedPage == 0 {
+                if page == 0 {
                     withAnimation(.spring(response: 0.38, dampingFraction: 0.9)) {
                         selectedPage = 1
                     }
@@ -166,13 +166,13 @@ struct ContentView: View {
                     isImporting = true
                 }
             } label: {
-                Image(systemName: selectedPage == 0 ? "music.note.list" : "plus")
+                Image(systemName: page == 0 ? "music.note.list" : "plus")
                     .font(.system(size: 15, weight: .bold))
                     .foregroundStyle(.white)
                     .frame(width: 36, height: 36)
                     .background(Color(red: 0.78, green: 0.31, blue: 0.20), in: Circle())
             }
-            .accessibilityLabel(selectedPage == 0 ? "Mahnı kitabxanasını aç" : "Files-dan mahnı əlavə et")
+            .accessibilityLabel(page == 0 ? "Mahnı kitabxanasını aç" : "Files-dan mahnı əlavə et")
         }
         .foregroundStyle(Color(red: 0.13, green: 0.14, blue: 0.13))
         .padding(.bottom, 2)
