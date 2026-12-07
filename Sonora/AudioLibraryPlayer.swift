@@ -265,8 +265,15 @@ final class AudioLibraryPlayer: NSObject, ObservableObject, AVAudioPlayerDelegat
 
     private func trackTitle(for url: URL) -> String {
         let filename = url.deletingPathExtension().lastPathComponent
-        guard let separator = filename.range(of: "__") else { return filename }
-        return String(filename[separator.upperBound...])
+        if let separator = filename.range(of: "__") {
+            return String(filename[separator.upperBound...])
+        }
+
+        let prefix = String(filename.prefix(36))
+        guard UUID(uuidString: prefix) != nil, filename.dropFirst(36).first == "-" else {
+            return filename
+        }
+        return String(filename.dropFirst(37))
     }
 
     nonisolated func audioPlayerDidFinishPlaying(_ player: AVAudioPlayer, successfully flag: Bool) {

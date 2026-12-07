@@ -11,3 +11,5 @@ A retro-inspired iPhone music player built with SwiftUI. Import songs from the F
 Tap the `+` button to select one or more audio files in Files. The app copies selected songs into its private library so they remain available on the next launch.
 
 The player supports play/pause, previous/next, shuffle, repeat, favorites, and seeking. Playback can continue in the background, with controls on the iPhone Lock Screen and Control Center.
+
+Swipe horizontally between the player and library pages. The library page keeps a compact player with play/pause and previous/next controls visible while a track is selected.

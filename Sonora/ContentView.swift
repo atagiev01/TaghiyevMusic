@@ -5,43 +5,20 @@ import UniformTypeIdentifiers
 struct ContentView: View {
     @StateObject private var player = AudioLibraryPlayer()
     @State private var isImporting = false
+    @State private var selectedPage = 0
 
     private let timer = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
 
     var body: some View {
-        GeometryReader { geometry in
-            ZStack {
-                Color(red: 0.94, green: 0.92, blue: 0.87)
-                    .ignoresSafeArea()
+        ZStack {
+            Color(red: 0.94, green: 0.92, blue: 0.87)
+                .ignoresSafeArea()
 
-                ScrollView(.vertical, showsIndicators: false) {
-                    VStack(spacing: 22) {
-                        header
-
-                        PlayerDevice(
-                            trackTitle: player.currentTrack?.title ?? "Mahnı seçin",
-                            trackNumber: player.currentIndex.map { String(format: "%02d", $0 + 1) } ?? "--",
-                            isPlaying: player.isPlaying,
-                            onPrevious: player.previousTrack,
-                            onPlayPause: player.togglePlayback,
-                            onNext: player.nextTrack
-                        )
-                        .frame(maxWidth: 430)
-
-                        playbackDetails
-                            .frame(maxWidth: 430)
-
-                        footer
-                            .frame(maxWidth: 430)
-
-                        librarySection
-                    }
-                    .frame(maxWidth: .infinity)
-                    .padding(.horizontal, 22)
-                    .padding(.top, 8)
-                    .padding(.bottom, max(geometry.safeAreaInsets.bottom, 14))
-                }
+            TabView(selection: $selectedPage) {
+                playerPage.tag(0)
+                libraryPage.tag(1)
             }
+            .tabViewStyle(.page(indexDisplayMode: .never))
         }
         .preferredColorScheme(.light)
         .task {
@@ -79,8 +56,85 @@ struct ContentView: View {
         }
     }
 
+    private var playerPage: some View {
+        VStack(spacing: 12) {
+            header
+                .padding(.horizontal, 22)
+                .padding(.top, 8)
+
+            ScrollView(.vertical, showsIndicators: false) {
+                VStack(spacing: 22) {
+                    PlayerDevice(
+                        trackTitle: player.currentTrack?.title ?? "Mahnı seçin",
+                        trackNumber: player.currentIndex.map { String(format: "%02d", $0 + 1) } ?? "--",
+                        isPlaying: player.isPlaying,
+                        onPrevious: player.previousTrack,
+                        onPlayPause: player.togglePlayback,
+                        onNext: player.nextTrack
+                    )
+                    .frame(maxWidth: 430)
+
+                    playbackDetails
+                        .frame(maxWidth: 430)
+
+                    footer
+                }
+                .frame(maxWidth: .infinity)
+                .padding(.horizontal, 22)
+                .padding(.top, 8)
+                .padding(.bottom, 16)
+            }
+
+            pageIndicator
+                .padding(.bottom, 8)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    private var libraryPage: some View {
+        VStack(spacing: 0) {
+            header
+                .padding(.horizontal, 22)
+                .padding(.top, 8)
+                .padding(.bottom, 16)
+
+            ScrollView(.vertical, showsIndicators: false) {
+                librarySection
+                    .frame(maxWidth: .infinity)
+                    .padding(.horizontal, 22)
+                    .padding(.bottom, 16)
+            }
+
+            if player.currentTrack != nil {
+                miniPlayer
+                    .frame(maxWidth: 430)
+                    .padding(.horizontal, 22)
+                    .padding(.top, 8)
+            }
+
+            pageIndicator
+                .padding(.top, 8)
+                .padding(.bottom, 8)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
     private var header: some View {
         HStack(alignment: .center) {
+            if selectedPage == 1 {
+                Button {
+                    withAnimation(.easeInOut(duration: 0.22)) {
+                        selectedPage = 0
+                    }
+                } label: {
+                    Image(systemName: "chevron.left")
+                        .font(.system(size: 13, weight: .bold))
+                        .foregroundStyle(Color(red: 0.13, green: 0.14, blue: 0.13))
+                        .frame(width: 34, height: 36)
+                }
+                .accessibilityLabel("Pleyerə qayıt")
+            }
+
             HStack(spacing: 9) {
                 ZStack {
                     RoundedRectangle(cornerRadius: 9)
@@ -105,19 +159,121 @@ struct ContentView: View {
             Spacer()
 
             Button {
-                isImporting = true
+                if selectedPage == 0 {
+                    withAnimation(.easeInOut(duration: 0.22)) {
+                        selectedPage = 1
+                    }
+                } else {
+                    isImporting = true
+                }
             } label: {
-                Label("Mahnı əlavə et", systemImage: "plus")
-                    .font(.system(size: 10, weight: .bold, design: .monospaced))
-                    .labelStyle(.iconOnly)
+                Image(systemName: selectedPage == 0 ? "music.note.list" : "plus")
+                    .font(.system(size: 15, weight: .bold))
                     .foregroundStyle(.white)
                     .frame(width: 36, height: 36)
                     .background(Color(red: 0.78, green: 0.31, blue: 0.20), in: Circle())
             }
-            .accessibilityLabel("Files-dan mahnı əlavə et")
+            .accessibilityLabel(selectedPage == 0 ? "Mahnı kitabxanasını aç" : "Files-dan mahnı əlavə et")
         }
         .foregroundStyle(Color(red: 0.13, green: 0.14, blue: 0.13))
         .padding(.bottom, 2)
+    }
+
+    private var pageIndicator: some View {
+        HStack(spacing: 8) {
+            ForEach(0..<2, id: \.self) { page in
+                Capsule()
+                    .fill(
+                        selectedPage == page
+                            ? Color(red: 0.78, green: 0.31, blue: 0.20)
+                            : Color(red: 0.13, green: 0.14, blue: 0.13).opacity(0.18)
+                    )
+                    .frame(width: selectedPage == page ? 18 : 6, height: 6)
+            }
+
+            Text(selectedPage == 0 ? "KİTABXANA ÜÇÜN SÜRÜŞDÜR" : "PLEYERƏ QAYITMAQ ÜÇÜN SÜRÜŞDÜR")
+                .font(.system(size: 8, weight: .bold, design: .monospaced))
+                .tracking(0.8)
+                .foregroundStyle(.secondary)
+                .padding(.leading, 3)
+        }
+        .frame(maxWidth: .infinity)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(selectedPage == 0 ? "Kitabxanaya keçmək üçün sürüşdürün" : "Pleyerə qayıtmaq üçün sürüşdürün")
+    }
+
+    @ViewBuilder
+    private var miniPlayer: some View {
+        if let track = player.currentTrack {
+            VStack(spacing: 9) {
+                HStack(spacing: 10) {
+                    Button {
+                        withAnimation(.easeInOut(duration: 0.22)) {
+                            selectedPage = 0
+                        }
+                    } label: {
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text(track.title)
+                                .font(.system(size: 13, weight: .semibold))
+                                .lineLimit(1)
+                                .foregroundStyle(Color(red: 0.13, green: 0.14, blue: 0.13))
+                            Text(player.isPlaying ? "İNDİ SƏSLƏNİR" : "DAYANDIRILIB")
+                                .font(.system(size: 8, weight: .bold, design: .monospaced))
+                                .tracking(1)
+                                .foregroundStyle(Color(red: 0.61, green: 0.37, blue: 0.27))
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Tam pleyerə qayıt: \(track.title)")
+
+                    miniPlayerButton(
+                        symbol: "backward.end.fill",
+                        label: "Əvvəlki mahnı",
+                        action: player.previousTrack
+                    )
+                    miniPlayerButton(
+                        symbol: player.isPlaying ? "pause.fill" : "play.fill",
+                        label: player.isPlaying ? "Dayandır" : "Davam et",
+                        action: player.togglePlayback
+                    )
+                    miniPlayerButton(
+                        symbol: "forward.end.fill",
+                        label: "Növbəti mahnı",
+                        action: player.nextTrack
+                    )
+                }
+
+                ProgressView(
+                    value: player.duration > 0 ? player.currentTime / player.duration : 0
+                )
+                .tint(Color(red: 0.78, green: 0.31, blue: 0.20))
+            }
+            .padding(.horizontal, 14)
+            .padding(.vertical, 11)
+            .background(.white.opacity(0.82), in: RoundedRectangle(cornerRadius: 18))
+            .overlay {
+                RoundedRectangle(cornerRadius: 18)
+                    .stroke(Color.black.opacity(0.06), lineWidth: 1)
+            }
+        }
+    }
+
+    private func miniPlayerButton(
+        symbol: String,
+        label: String,
+        action: @escaping () -> Void
+    ) -> some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+                .font(.system(size: 14, weight: .semibold))
+                .foregroundStyle(Color(red: 0.13, green: 0.14, blue: 0.13))
+                .frame(width: 34, height: 36)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(label)
     }
 
     private var playbackDetails: some View {
