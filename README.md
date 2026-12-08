@@ -16,4 +16,4 @@ Swipe horizontally between the player and library pages. The library page keeps 
 
 An animated equalizer appears beside the active track while audio is playing and stops when playback is paused.
 
-The player page uses a full-screen black background and an edge-to-edge player body.
+The player page uses a full-screen dark layout with album art, a seekable animated waveform, tactile transport controls, volume and AirPlay utilities, and an expandable Up Next queue.

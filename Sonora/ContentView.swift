@@ -1,4 +1,5 @@
 import Combine
+import AVKit
 import SwiftUI
 import UniformTypeIdentifiers
 
@@ -6,6 +7,7 @@ struct ContentView: View {
     @StateObject private var player = AudioLibraryPlayer()
     @State private var isImporting = false
     @State private var selectedPage = 0
+    @State private var isQueuePresented = false
 
     private let timer = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
 
@@ -60,43 +62,64 @@ struct ContentView: View {
         } message: {
             Text(player.errorMessage ?? "")
         }
+        .sheet(isPresented: $isQueuePresented) {
+            QueueSheet(
+                tracks: player.tracks,
+                currentTrackID: player.currentTrack?.id,
+                onSelect: { index in
+                    player.playTrack(at: index)
+                    isQueuePresented = false
+                }
+            )
+            .presentationDetents([.medium, .large])
+            .presentationDragIndicator(.visible)
+            .preferredColorScheme(.dark)
+        }
     }
 
     private var playerPage: some View {
-        GeometryReader { geometry in
-            VStack(spacing: 0) {
-                header(for: 0)
-                    .padding(.horizontal, 22)
-                    .padding(.top, 8)
+        VStack(spacing: 0) {
+            playerNavigationBar
+                .padding(.horizontal, 22)
+                .padding(.top, 8)
+                .padding(.bottom, 8)
 
-                ScrollView(.vertical, showsIndicators: false) {
-                    VStack(spacing: 18) {
-                        PlayerDevice(
-                            trackTitle: player.currentTrack?.title ?? "Mahnı seçin",
-                            trackNumber: player.currentIndex.map { String(format: "%02d", $0 + 1) } ?? "--",
-                            isPlaying: player.isPlaying,
-                            onPrevious: player.previousTrack,
-                            onPlayPause: player.togglePlayback,
-                            onNext: player.nextTrack
-                        )
-                        .frame(maxWidth: .infinity)
-                        .frame(height: geometry.size.height * 0.60)
-
-                        playbackDetails
-                            .frame(maxWidth: 430)
-                            .padding(.horizontal, 22)
-
-                        footer
-                            .padding(.horizontal, 22)
+            ScrollView(.vertical, showsIndicators: false) {
+                VStack(spacing: 18) {
+                    RetroArtwork(
+                        trackTitle: player.currentTrack?.title ?? "Mahnı seçin",
+                        trackNumber: player.currentIndex.map { String(format: "%02d", $0 + 1) } ?? "--",
+                        isPlaying: player.isPlaying
+                    )
+                    .aspectRatio(1.36, contentMode: .fit)
+                    .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+                    .overlay {
+                        RoundedRectangle(cornerRadius: 18, style: .continuous)
+                            .stroke(.white.opacity(0.16), lineWidth: 1)
                     }
                     .frame(maxWidth: .infinity)
-                    .padding(.top, 8)
-                    .padding(.bottom, 16)
+
+                    playbackDetails
+                        .frame(maxWidth: 430)
+
+                    waveformSection
+                    transportControls
+                    speakerGrille
+                    audioUtilities
                 }
+                .frame(maxWidth: .infinity)
+                .padding(.horizontal, 22)
+                .padding(.top, 8)
+                .padding(.bottom, 16)
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(Color.black.ignoresSafeArea())
+
+            queuePreview
+                .padding(.horizontal, 16)
+                .padding(.top, 6)
+                .padding(.bottom, 6)
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(Color.black.ignoresSafeArea())
     }
 
     private var libraryPage: some View {
@@ -291,96 +314,297 @@ struct ContentView: View {
         .accessibilityLabel(label)
     }
 
-    private var playbackDetails: some View {
-        VStack(spacing: 13) {
-            HStack(alignment: .firstTextBaseline) {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("İNDİ SƏSLƏNİR")
-                        .font(.system(size: 9, weight: .bold, design: .monospaced))
-                        .tracking(1.7)
-                        .foregroundStyle(Color(red: 0.61, green: 0.37, blue: 0.27))
-                    Text(player.currentTrack?.title ?? "Mahnı seçin")
-                        .font(.system(size: 23, weight: .bold, design: .rounded))
-                        .foregroundStyle(Color(red: 0.13, green: 0.14, blue: 0.13))
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.8)
-                    Text(player.currentTrack == nil ? "Files-dan musiqi əlavə edin" : "Audio fayl")
-                        .font(.system(size: 13, weight: .medium))
-                        .foregroundStyle(.white.opacity(0.65))
+    private var playerNavigationBar: some View {
+        HStack {
+            Button {
+                withAnimation(.spring(response: 0.38, dampingFraction: 0.9)) {
+                    selectedPage = 1
                 }
+            } label: {
+                Image(systemName: "chevron.left")
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundStyle(.white.opacity(0.85))
+                    .frame(width: 38, height: 38)
+                    .background(.white.opacity(0.09), in: Circle())
+            }
+            .accessibilityLabel("Kitabxanaya qayıt")
 
-                Spacer(minLength: 10)
+            Spacer()
+
+            VStack(spacing: 4) {
+                Text("TAGHIYEV MUSIC")
+                    .font(.system(size: 13, weight: .bold, design: .rounded))
+                    .tracking(1.3)
+                    .foregroundStyle(.white)
+
+                HStack(spacing: 5) {
+                    Circle()
+                        .fill(player.isPlaying ? Color(red: 0.95, green: 0.26, blue: 0.28) : .white.opacity(0.4))
+                        .frame(width: 5, height: 5)
+                    Text(player.isPlaying ? "PLAYING" : "PAUSED")
+                        .font(.system(size: 8, weight: .bold, design: .monospaced))
+                        .tracking(0.8)
+                        .foregroundStyle(player.isPlaying ? Color(red: 0.98, green: 0.42, blue: 0.42) : .white.opacity(0.55))
+                }
+                .padding(.horizontal, 9)
+                .padding(.vertical, 4)
+                .background(.white.opacity(0.07), in: Capsule())
+            }
+
+            Spacer()
+
+            Menu {
+                Button {
+                    isQueuePresented = true
+                } label: {
+                    Label("Növbəti mahnılar", systemImage: "list.bullet")
+                }
 
                 Button {
-                    player.toggleFavorite(player.currentTrack)
+                    isImporting = true
                 } label: {
-                    Image(systemName: player.isFavorite(player.currentTrack) ? "heart.fill" : "heart")
-                        .font(.system(size: 19, weight: .medium))
-                        .foregroundStyle(player.isFavorite(player.currentTrack) ? Color.red : .white.opacity(0.75))
-                        .frame(width: 44, height: 44)
-                        .background(.white.opacity(0.12), in: Circle())
+                    Label("Mahnı əlavə et", systemImage: "plus")
                 }
-                .disabled(player.currentTrack == nil)
-                .accessibilityLabel(
-                    player.isFavorite(player.currentTrack) ? "Seçilmişlərdən sil" : "Seçilmişlərə əlavə et"
-                )
+            } label: {
+                Image(systemName: "ellipsis")
+                    .font(.system(size: 15, weight: .bold))
+                    .foregroundStyle(.white.opacity(0.85))
+                    .frame(width: 38, height: 38)
+                    .background(.white.opacity(0.09), in: Circle())
             }
-
-            VStack(spacing: 5) {
-                Slider(
-                    value: Binding(
-                        get: { player.currentTime },
-                        set: { player.seek(to: $0) }
-                    ),
-                    in: 0...max(player.duration, 1)
-                )
-                    .tint(Color(red: 0.78, green: 0.31, blue: 0.20))
-
-                HStack {
-                    Text(timeString(player.currentTime))
-                    Spacer()
-                    Text("-\(timeString(max(player.duration - player.currentTime, 0)))")
-                }
-                .font(.system(size: 10, weight: .medium, design: .monospaced))
-                .foregroundStyle(.white.opacity(0.65))
-            }
+            .accessibilityLabel("Daha çox seçim")
         }
-        .padding(.horizontal, 5)
+        .frame(maxWidth: 430)
     }
 
-    private var footer: some View {
-        HStack {
-            modeButton(
-                symbol: "shuffle",
-                title: "Qarışdır",
-                isActive: player.isShuffling
-            ) {
+    private var playbackDetails: some View {
+        HStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(player.currentTrack?.title ?? "Mahnı seçin")
+                    .font(.system(size: 21, weight: .bold, design: .rounded))
+                    .foregroundStyle(.white)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+                Text(player.currentTrack == nil ? "Files-dan musiqi əlavə edin" : "Taghiyev")
+                    .font(.system(size: 13, weight: .medium))
+                    .foregroundStyle(.white.opacity(0.58))
+            }
+
+            Spacer(minLength: 8)
+
+            Button {
+                player.toggleFavorite(player.currentTrack)
+            } label: {
+                Image(systemName: player.isFavorite(player.currentTrack) ? "heart.fill" : "heart")
+                    .font(.system(size: 17, weight: .medium))
+                    .foregroundStyle(player.isFavorite(player.currentTrack) ? Color.red : .white.opacity(0.8))
+                    .frame(width: 38, height: 38)
+            }
+            .disabled(player.currentTrack == nil)
+            .accessibilityLabel(
+                player.isFavorite(player.currentTrack) ? "Seçilmişlərdən sil" : "Seçilmişlərə əlavə et"
+            )
+
+            if let track = player.currentTrack {
+                ShareLink(item: track.url) {
+                    Image(systemName: "square.and.arrow.up")
+                        .font(.system(size: 16, weight: .medium))
+                        .foregroundStyle(.white.opacity(0.8))
+                        .frame(width: 34, height: 38)
+                }
+                .accessibilityLabel("Mahnını paylaş")
+            }
+        }
+    }
+
+    private var waveformSection: some View {
+        VStack(spacing: 5) {
+            WaveformSeekBar(
+                currentTime: player.currentTime,
+                duration: player.duration,
+                isPlaying: player.isPlaying,
+                onSeek: player.seek(to:)
+            )
+            .frame(height: 44)
+
+            HStack {
+                Text(timeString(player.currentTime))
+                Spacer()
+                Text("-\(timeString(max(player.duration - player.currentTime, 0)))")
+            }
+            .font(.system(size: 10, weight: .medium, design: .monospaced))
+            .foregroundStyle(.white.opacity(0.55))
+        }
+    }
+
+    private var transportControls: some View {
+        HStack(spacing: 7) {
+            transportButton(
+                symbol: "backward.end.fill",
+                label: "Əvvəlki mahnı",
+                prominent: false,
+                action: player.previousTrack
+            )
+            transportButton(
+                symbol: player.isPlaying ? "pause.fill" : "play.fill",
+                label: player.isPlaying ? "Dayandır" : "Səsləndir",
+                prominent: true,
+                action: player.togglePlayback
+            )
+            transportButton(
+                symbol: "forward.end.fill",
+                label: "Növbəti mahnı",
+                prominent: false,
+                action: player.nextTrack
+            )
+        }
+        .frame(height: 62)
+    }
+
+    private func transportButton(
+        symbol: String,
+        label: String,
+        prominent: Bool,
+        action: @escaping () -> Void
+    ) -> some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+                .font(.system(size: prominent ? 22 : 18, weight: .semibold))
+                .foregroundStyle(.white)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background(
+                    prominent ? Color.white.opacity(0.14) : Color.white.opacity(0.07),
+                    in: RoundedRectangle(cornerRadius: 13)
+                )
+                .overlay {
+                    RoundedRectangle(cornerRadius: 13)
+                        .stroke(.white.opacity(0.07), lineWidth: 1)
+                }
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(label)
+    }
+
+    private var speakerGrille: some View {
+        Canvas { context, size in
+            let columns = max(1, Int(size.width / 7))
+            for row in 0..<2 {
+                for column in 0..<columns {
+                    let point = CGRect(
+                        x: CGFloat(column) * (size.width / CGFloat(columns)),
+                        y: CGFloat(row) * 6 + 3,
+                        width: 2,
+                        height: 2
+                    )
+                    context.fill(Path(ellipseIn: point), with: .color(.white.opacity(0.18)))
+                }
+            }
+        }
+        .frame(height: 14)
+        .accessibilityHidden(true)
+    }
+
+    private var audioUtilities: some View {
+        HStack(spacing: 12) {
+            utilityButton(symbol: "shuffle", isActive: player.isShuffling) {
                 player.isShuffling.toggle()
             }
 
-            Spacer()
+            Image(systemName: player.volume == 0 ? "speaker.slash.fill" : "speaker.fill")
+                .font(.system(size: 13, weight: .medium))
+                .foregroundStyle(.white.opacity(0.7))
 
-            HStack(spacing: 5) {
-                Image(systemName: "headphones")
-                    .font(.system(size: 12, weight: .medium))
-                Text("STEREO")
-                    .font(.system(size: 9, weight: .bold, design: .monospaced))
-                    .tracking(1)
-            }
-            .foregroundStyle(.white.opacity(0.65))
+            Slider(
+                value: Binding(
+                    get: { Double(player.volume) },
+                    set: { player.volume = Float($0) }
+                ),
+                in: 0...1
+            )
+            .tint(.white.opacity(0.8))
+            .frame(maxWidth: 130)
+            .accessibilityLabel("Səs səviyyəsi")
 
-            Spacer()
-
-            modeButton(
-                symbol: "repeat",
-                title: "Təkrar",
-                isActive: player.isRepeating
-            ) {
+            utilityButton(symbol: "repeat", isActive: player.isRepeating) {
                 player.isRepeating.toggle()
             }
+
+            AirPlayRoutePicker()
+                .frame(width: 28, height: 30)
+                .accessibilityLabel("Audio çıxışını seç")
         }
         .frame(maxWidth: 430)
-        .padding(.top, 1)
+    }
+
+    private func utilityButton(
+        symbol: String,
+        isActive: Bool,
+        action: @escaping () -> Void
+    ) -> some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+                .font(.system(size: 14, weight: .medium))
+                .foregroundStyle(isActive ? Color(red: 0.98, green: 0.42, blue: 0.32) : .white.opacity(0.68))
+                .frame(width: 28, height: 30)
+        }
+        .buttonStyle(.plain)
+    }
+
+    private var queuePreview: some View {
+        Button {
+            isQueuePresented = true
+        } label: {
+            HStack(spacing: 11) {
+                RoundedRectangle(cornerRadius: 7)
+                    .fill(Color.white.opacity(0.12))
+                    .frame(width: 40, height: 40)
+                    .overlay {
+                        Image(systemName: "music.note.list")
+                            .font(.system(size: 15, weight: .medium))
+                            .foregroundStyle(.white.opacity(0.8))
+                    }
+
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("UP NEXT")
+                        .font(.system(size: 8, weight: .medium, design: .monospaced))
+                        .tracking(0.8)
+                        .foregroundStyle(.white.opacity(0.5))
+                    Text(nextTrackPreview?.title ?? "Növbədə mahnı yoxdur")
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(.white.opacity(0.9))
+                        .lineLimit(1)
+                    Text("Növbəni aç")
+                        .font(.system(size: 9, weight: .medium))
+                        .foregroundStyle(.white.opacity(0.45))
+                }
+
+                Spacer()
+
+                Image(systemName: "chevron.up")
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(.white.opacity(0.55))
+            }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 9)
+            .background(Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 14))
+            .overlay {
+                RoundedRectangle(cornerRadius: 14)
+                    .stroke(.white.opacity(0.08), lineWidth: 1)
+            }
+        }
+        .buttonStyle(.plain)
+        .disabled(player.tracks.isEmpty)
+        .frame(maxWidth: 430)
+    }
+
+    private var nextTrackPreview: Track? {
+        guard !player.tracks.isEmpty else { return nil }
+        if player.isShuffling, player.tracks.count > 1 {
+            return player.tracks.first { $0.id != player.currentTrack?.id }
+        }
+        let nextIndex = ((player.currentIndex ?? -1) + 1) % player.tracks.count
+        return player.tracks[nextIndex]
     }
 
     private var librarySection: some View {
@@ -430,27 +654,129 @@ struct ContentView: View {
         .frame(maxWidth: 430)
     }
 
-    private func modeButton(
-        symbol: String,
-        title: String,
-        isActive: Bool,
-        action: @escaping () -> Void
-    ) -> some View {
-        Button(action: action) {
-            HStack(spacing: 6) {
-                Image(systemName: symbol)
-                    .font(.system(size: 13, weight: .semibold))
-                Text(title)
-                    .font(.system(size: 10, weight: .semibold))
-            }
-            .foregroundStyle(isActive ? Color(red: 0.9, green: 0.4, blue: 0.3) : .white.opacity(0.65))
-            .padding(.vertical, 8)
-        }
-    }
-
     private func timeString(_ seconds: TimeInterval) -> String {
         let value = max(0, Int(seconds))
         return "\(value / 60):\(String(format: "%02d", value % 60))"
+    }
+}
+
+private struct WaveformSeekBar: View {
+    let currentTime: TimeInterval
+    let duration: TimeInterval
+    let isPlaying: Bool
+    let onSeek: (TimeInterval) -> Void
+
+    var body: some View {
+        GeometryReader { geometry in
+            let progress = duration > 0 ? min(max(currentTime / duration, 0), 1) : 0
+
+            ZStack(alignment: .leading) {
+                TimelineView(.animation(minimumInterval: 0.1, paused: !isPlaying)) { context in
+                    Canvas { canvas, size in
+                        let count = 64
+                        let gap: CGFloat = 2
+                        let barWidth = (size.width - CGFloat(count - 1) * gap) / CGFloat(count)
+                        let time = context.date.timeIntervalSinceReferenceDate
+
+                        for index in 0..<count {
+                            let wave = abs(
+                                sin(Double(index) * 0.39)
+                                    * cos(Double(index) * 0.17 + 0.8)
+                            )
+                            let pulse = isPlaying
+                                ? 0.82 + 0.18 * abs(sin(time * 2.8 + Double(index) * 0.23))
+                                : 1
+                            let height = max(4, CGFloat(0.2 + wave * 0.8) * pulse * size.height)
+                            let x = CGFloat(index) * (barWidth + gap)
+                            let rect = CGRect(
+                                x: x,
+                                y: (size.height - height) / 2,
+                                width: barWidth,
+                                height: height
+                            )
+                            let played = Double(index) / Double(count) <= progress
+                            canvas.fill(
+                                Path(roundedRect: rect, cornerSize: CGSize(width: 1.5, height: 1.5)),
+                                with: .color(played ? .white : .white.opacity(0.24))
+                            )
+                        }
+                    }
+                }
+
+                Rectangle()
+                    .fill(.white)
+                    .frame(width: 2, height: geometry.size.height + 8)
+                    .offset(x: max(CGFloat(progress) * geometry.size.width - 1, 0))
+            }
+            .contentShape(Rectangle())
+            .gesture(
+                DragGesture(minimumDistance: 0)
+                    .onChanged { gesture in
+                        guard duration > 0, geometry.size.width > 0 else { return }
+                        let fraction = min(max(gesture.location.x / geometry.size.width, 0), 1)
+                        onSeek(fraction * duration)
+                    }
+            )
+        }
+    }
+}
+
+private struct AirPlayRoutePicker: UIViewRepresentable {
+    func makeUIView(context: Context) -> AVRoutePickerView {
+        let picker = AVRoutePickerView()
+        picker.tintColor = .white
+        picker.activeTintColor = UIColor(red: 0.98, green: 0.42, blue: 0.32, alpha: 1)
+        picker.prioritizesVideoDevices = false
+        return picker
+    }
+
+    func updateUIView(_ picker: AVRoutePickerView, context: Context) {}
+}
+
+private struct QueueSheet: View {
+    @Environment(\.dismiss) private var dismiss
+
+    let tracks: [Track]
+    let currentTrackID: String?
+    let onSelect: (Int) -> Void
+
+    var body: some View {
+        NavigationStack {
+            List(Array(tracks.enumerated()), id: \.element.id) { item in
+                Button {
+                    onSelect(item.offset)
+                } label: {
+                    HStack(spacing: 12) {
+                        Image(systemName: item.element.id == currentTrackID ? "waveform" : "music.note")
+                            .foregroundStyle(item.element.id == currentTrackID ? Color.orange : .secondary)
+                            .frame(width: 24)
+                        Text(item.element.title)
+                            .foregroundStyle(.primary)
+                            .lineLimit(1)
+                        Spacer()
+                        if item.element.id == currentTrackID {
+                            Text("İNDİ")
+                                .font(.system(size: 9, weight: .bold, design: .monospaced))
+                                .foregroundStyle(Color.orange)
+                        }
+                    }
+                    .padding(.vertical, 4)
+                }
+                .listRowBackground(Color.white.opacity(0.06))
+            }
+            .listStyle(.plain)
+            .scrollContentBackground(.hidden)
+            .background(Color(red: 0.08, green: 0.09, blue: 0.11))
+            .navigationTitle("Növbəti mahnılar")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("Hazırdır") {
+                        dismiss()
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -547,123 +873,6 @@ private struct EqualizerBars: View {
             + Double(index) * 1.4
         let amplitude = (sin(phase) + 1) / 2
         return 3 + CGFloat(amplitude) * (maxHeight - 3)
-    }
-}
-
-private struct PlayerDevice: View {
-    let trackTitle: String
-    let trackNumber: String
-    let isPlaying: Bool
-    let onPrevious: () -> Void
-    let onPlayPause: () -> Void
-    let onNext: () -> Void
-
-    var body: some View {
-        VStack(spacing: 13) {
-            RetroArtwork(
-                trackTitle: trackTitle,
-                trackNumber: trackNumber,
-                isPlaying: isPlaying
-            )
-                .aspectRatio(1.36, contentMode: .fit)
-                .clipShape(RoundedRectangle(cornerRadius: 17, style: .continuous))
-                .overlay {
-                    RoundedRectangle(cornerRadius: 17, style: .continuous)
-                        .stroke(.white.opacity(0.15), lineWidth: 1)
-                }
-
-            speakerGrille
-                .frame(height: 17)
-                .padding(.horizontal, 25)
-
-            HStack(spacing: 4) {
-                controlButton(symbol: "backward.end.fill", label: "Əvvəlki mahnı", action: onPrevious)
-                controlButton(
-                    symbol: isPlaying ? "pause.fill" : "play.fill",
-                    label: isPlaying ? "Dayandır" : "Səsləndir",
-                    isMain: true,
-                    action: onPlayPause
-                )
-                controlButton(symbol: "forward.end.fill", label: "Növbəti mahnı", action: onNext)
-            }
-            .frame(height: 69)
-            .background(Color.black.opacity(0.72), in: RoundedRectangle(cornerRadius: 17))
-            .overlay {
-                RoundedRectangle(cornerRadius: 17)
-                    .stroke(.black.opacity(0.9), lineWidth: 1)
-            }
-        }
-        .padding(13)
-        .background {
-            RoundedRectangle(cornerRadius: 31, style: .continuous)
-                .fill(
-                    LinearGradient(
-                        colors: [
-                            Color(red: 0.20, green: 0.20, blue: 0.20),
-                            Color(red: 0.08, green: 0.08, blue: 0.08),
-                            Color(red: 0.15, green: 0.15, blue: 0.15)
-                        ],
-                        startPoint: .topLeading,
-                        endPoint: .bottomTrailing
-                    )
-                )
-                .overlay {
-                    RoundedRectangle(cornerRadius: 31, style: .continuous)
-                        .stroke(.white.opacity(0.22), lineWidth: 1)
-                }
-                .shadow(color: .black.opacity(0.24), radius: 25, x: 0, y: 17)
-        }
-    }
-
-    private var speakerGrille: some View {
-        Canvas { context, size in
-            let columns = max(1, Int(size.width / 8))
-            for row in 0..<2 {
-                for column in 0..<columns {
-                    let point = CGRect(
-                        x: CGFloat(column) * (size.width / CGFloat(columns)),
-                        y: CGFloat(row) * 7 + 4,
-                        width: 3,
-                        height: 3
-                    )
-                    context.fill(Path(ellipseIn: point), with: .color(.black.opacity(0.8)))
-                    context.stroke(
-                        Path(ellipseIn: point),
-                        with: .color(.white.opacity(0.08)),
-                        lineWidth: 0.5
-                    )
-                }
-            }
-        }
-        .frame(maxWidth: .infinity)
-        .accessibilityHidden(true)
-    }
-
-    private func controlButton(
-        symbol: String,
-        label: String,
-        isMain: Bool = false,
-        action: @escaping () -> Void
-    ) -> some View {
-        Button(action: action) {
-            Image(systemName: symbol)
-                .font(.system(size: isMain ? 23 : 19, weight: .semibold))
-                .foregroundStyle(.white)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .background {
-                    LinearGradient(
-                        colors: [
-                            Color.white.opacity(isMain ? 0.09 : 0.055),
-                            Color.black.opacity(0.06)
-                        ],
-                        startPoint: .top,
-                        endPoint: .bottom
-                    )
-                }
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(label)
     }
 }
 

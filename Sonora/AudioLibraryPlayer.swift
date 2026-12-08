@@ -19,6 +19,9 @@ final class AudioLibraryPlayer: NSObject, ObservableObject, AVAudioPlayerDelegat
     @Published private(set) var duration: TimeInterval = 0
     @Published var isShuffling = false
     @Published var isRepeating = false
+    @Published var volume: Float = 0.8 {
+        didSet { audioPlayer?.volume = volume }
+    }
     @Published var errorMessage: String?
     @Published private(set) var favoriteTrackIDs: Set<String>
 
@@ -231,6 +234,7 @@ final class AudioLibraryPlayer: NSObject, ObservableObject, AVAudioPlayerDelegat
         do {
             let player = try AVAudioPlayer(contentsOf: tracks[index].url)
             player.delegate = self
+            player.volume = volume
             player.prepareToPlay()
             audioPlayer = player
             currentIndex = index
